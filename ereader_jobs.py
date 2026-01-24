@@ -30,6 +30,46 @@ part_ib_jobs = [
         'author': 'Zhao Qing Yuan',
         'toc_offset': None,
         'toc': None,
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Complex Analysis\Complex Analysis thirdsgames.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Complex Analysis - Wilshaw.pdf ",
+        'title': 'Part IB - Complex Analysis',
+        'author': 'Sky Wilshaw',
+        'toc_offset': None,
+        'toc': None,
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Complex Methods\complexmethods notes.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Complex Methods - Sperhake.pdf ",
+        'title': 'Part IB - Complex Methods',
+        'author': 'Ulrich Sperhake',
+        'toc_offset': None,
+        'toc': None,
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Analysis & Topology\main.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Analysis & Topology - Wilshaw.pdf ",
+        'title': 'Part IB - Analysis & Topology',
+        'author': 'Sky Wilshaw',
+        'toc_offset': None,
+        'toc': None,
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Geometry\thirdsgames geometry.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Geometry - Wilshaw.pdf ",
+        'title': 'Part IB - Geometry',
+        'author': 'Sky Wilshaw',
+        'toc_offset': None,
+        'toc': None,
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Optimisation\optimisation_2024.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Optimization - Jog.pdf ",
+        'title': 'Part IB - Optimisation',
+        'author': 'Varun Jog',
+        'toc_offset': None,
+        'toc': None,
     }
 ]
 
