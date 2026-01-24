@@ -21,6 +21,7 @@ from fitz import Page, Document, Rect
 #
 # Assume single wide column PDF, multicolumn PDF use a per column solution
 
+FALLBACK_WIDTH: float = 4.8 * 72        # pts
 TARGET_ASPECT_RATIO: tuple[float, float] = (4, 3)   # Width x Height
 TARGET_ROTATION: int = 270              # degrees
 
@@ -35,6 +36,8 @@ PAGE_NUMBER_FONTSIZE: float = 9.0
 PAGE_NUMBER_FONT: str = 'Times-Roman'
 PAGE_NUMBER_COLOR: Tuple[float, float, float] = (0.1, 0.1, 0.1)
 
+JOIN_PAD: float = 3.0                   # pts
+
 Block = Tuple[float, float, float, float, str, int, int]
 Metadata = dict[str, str]
 TOCEntry = List[int | str]
@@ -45,7 +48,7 @@ PageMap = Dict[int, int]
 # Layout helpers
 # ----------------------------
 
-def get_content_rect(page: Page) -> Rect:
+def get_content_rect(page: Page) -> Optional[Rect]:
     """Find content bounds."""
     rect = page.rect
     rects: List[Rect] = []
@@ -72,7 +75,7 @@ def get_content_rect(page: Page) -> Rect:
             pass
 
     if not rects:
-        return rect
+        return None 
 
     # Create Union of all content rects
     content_rect = rects[0]
@@ -212,8 +215,8 @@ def find_y_splits(page: Page, content_rect: Rect) -> list[tuple[float, float]]:
     
     for drawing in drawings:
         rect = cast(Rect, drawing['rect'])
-        glyphs.append((rect.y0, rect.y1))
-
+        glyphs.append((rect.y0 - JOIN_PAD, rect.y1 + JOIN_PAD))
+    
     # Fill entire width cut at specified height.
     target_height = (content_rect.width) * TARGET_ASPECT_RATIO[1] / TARGET_ASPECT_RATIO[0]
     merged_lines = merge_y_overlaps(lines, glyphs)
@@ -345,14 +348,18 @@ def process_pdf_landscape(
         page_number: int = cast(int, page.number) 
         orig_page_no = page_number + 1
         content_rect = get_content_rect(page)
-        split_points = find_y_splits(page, content_rect)
-        
         page_map[orig_page_no] = len(dst) + 1
 
-        clips = [
-            fitz.Rect(content_rect.x0, split_y[0], content_rect.x1, split_y[1])
-            for split_y in split_points
-        ]
+        # Empty Page
+        if content_rect:
+            split_points = find_y_splits(page, content_rect)
+
+            clips = [
+                fitz.Rect(content_rect.x0, split_y[0], content_rect.x1, split_y[1])
+                for split_y in split_points
+            ]
+        else:
+            clips = [fitz.Rect(0, 0, FALLBACK_WIDTH, FALLBACK_WIDTH * TARGET_ASPECT_RATIO[1] / TARGET_ASPECT_RATIO[0])]
 
         # Arrange the output pages
         #
@@ -445,18 +452,186 @@ def main(argv: List[str]) -> None:
 
     # process_pdf_landscape(sys.argv[1], sys.argv[2], "test")
 
-    part_ib_jobs = [
-        {
-            'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Electrodynamics\ed_wtoc.pdf",
-            'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Electrodynamics - Challinor.pdf",
-            'title': 'Part II - Electrodynamics',
-            'author': 'Anthony Challinor',
-            'toc': None,
-            'toc_offset': None
-        }, 
+    jobs = [
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Electromagnetism\notes combined_out.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Electromagnetism - Ogilvie.pdf ",
+    #     'title': 'Part IB - Electromagnetism',
+    #     'author': 'Gordon Ogilvie',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Methods\Lectures 1-24.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Methods - Ashton.pdf ",
+    #     'title': 'Part IB - Methods',
+    #     'author': 'Anthony Ashton',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Quantum Mechanics\QM notes Ubiali.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Quantum Mechanics - Ubiali.pdf ",
+    #     'title': 'Part IB - Quantum Mechanics',
+    #     'author': 'Maria Ubiali',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Statistics\Qingyuan Notes.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Statistics - Zhao.pdf ",
+    #     'title': 'Part IB - Statistics',
+    #     'author': 'Zhao Qing Yuan',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Complex Analysis\Complex Analysis thirdsgames.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Complex Analysis - Wilshaw.pdf ",
+    #     'title': 'Part IB - Complex Analysis',
+    #     'author': 'Sky Wilshaw',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Complex Methods\complexmethods notes.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Complex Methods - Sperhake.pdf ",
+    #     'title': 'Part IB - Complex Methods',
+    #     'author': 'Ulrich Sperhake',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Analysis & Topology\main.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Analysis & Topology - Wilshaw.pdf ",
+    #     'title': 'Part IB - Analysis & Topology',
+    #     'author': 'Sky Wilshaw',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Geometry\thirdsgames geometry.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Geometry - Wilshaw.pdf ",
+    #     'title': 'Part IB - Geometry',
+    #     'author': 'Sky Wilshaw',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Optimisation\optimisation_2024.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Optimization - Jog.pdf ",
+    #     'title': 'Part IB - Optimisation',
+    #     'author': 'Varun Jog',
+    #     'toc_offset': None,
+    #     'toc': None,
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Cosmology\cosmo_tong_wtoc.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Cosmology - Tong.pdf",
+    #     'title': 'Part II - Cosmology',
+    #     'author': 'David Tong',
+    #     'toc_offset': None, 
+    #     'toc': None
+    # },
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Applications of Quantum Mechanics\Tong justaqm_wtoc.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Applications of Quantum Mechanics - Tong.pdf",
+    #     'title': 'Part II - Applications of Quantum Mechanics',
+    #     'author': 'David Tong',
+    #     'toc': None,
+    #     'toc_offset': None
+    # }, 
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Classical Dynamics\Classical Dynamics - Tong_wtoc.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Classical Dynamics - Tong.pdf",
+    #     'title': 'Part II - Classical Dynamics',
+    #     'author': 'David Tong',
+    #     'toc': None,
+    #     'toc_offset': None
+    # }, 
+    # {
+    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Dynamical Systems\Peter Haynes Dyn Sys_wtoc.pdf",
+    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Dynamical Systems - Haynes.pdf",
+    #     'title': 'Part II - Dynamical Systems',
+    #     'author': 'Peter Haynes',
+    #     'toc': None,
+    #     'toc_offset': None
+    # },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Electrodynamics\ed_wtoc.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Electrodynamics - Challinor.pdf",
+        'title': 'Part II - Electrodynamics',
+        'author': 'Anthony Challinor',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\General Relativity\General Relativity - Sperhake.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - General Relativity - Sperhake.pdf",
+        'title': 'Part II - General Relativity',
+        'author': 'Ulrich Sperhake',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Integrable Systems\Dunajski ISlecture_notes_2012_wtoc.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Integrable Systems - Dunajski.pdf",
+        'title': 'Part II - Integrable Systems',
+        'author': 'Maciej Dunajski',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Principles of Quantum Mechanics\Principles of Quantum Mechanics - Skinner_wtoc.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Principles of Quantum Mechanics - Skinner.pdf",
+        'title': 'Part II - Principles of Quantum Mechanics',
+        'author': 'David Skinner',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Quantum Information and Computation\Quantum Information and Computation - Josza_wtoc.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Quantum Information and Computation - Josza.pdf",
+        'title': 'Part II - Quantum Information and Computation',
+        'author': 'Richard Jozsa',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Statisical Modelling\Statistical Modelling - Zhao Qing Yuan.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Statistical Modelling - Zhao.pdf",
+        'title': 'Part II - Statistical Modelling',
+        'author': 'Zhao Qing Yuan',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Statistical Physics\Statistical Physics - Sperhake_wtoc.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Statistical Physics - Sperhake.pdf",
+        'title': 'Part II - Statistical Physics',
+        'author': 'Ulrich Sperhake',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Differential Geometry\Differential Geoemetry - Patemain.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Differential Geometry - Paternain.pdf",
+        'title': 'Part II - Differential Geometry',
+        'author': 'Gabriel P. Paternain',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Riemann Surfaces\Reimann Surfaces - Henry Wilton.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Riemann Surfaces - Wilton.pdf",
+        'title': 'Part II - Riemann Surfaces',
+        'author': 'Henry Wilton',
+        'toc': None,
+        'toc_offset': None
+    },
     ]
     
-    for job in part_ib_jobs:
+    for job in jobs:
         print(f"Working on {job['title']}")
         process_pdf_landscape(
             job['src'], 

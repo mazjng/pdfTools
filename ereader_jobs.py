@@ -107,7 +107,7 @@ part_ii_jobs = [
         'toc_offset': None
     },
     {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Electrodynamics\Electrodynamics - Challinor_wtoc.pdf",
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Electrodynamics\ed_wtoc.pdf",
         'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Electrodynamics - Challinor.pdf",
         'title': 'Part II - Electrodynamics',
         'author': 'Anthony Challinor',
@@ -161,5 +161,21 @@ part_ii_jobs = [
         'author': 'Ulrich Sperhake',
         'toc': None,
         'toc_offset': None
-    }
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Differential Geometry\Differential Geoemetry - Patemain.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Differential Geometry - Paternain.pdf",
+        'title': 'Part II - Differential Geometry',
+        'author': 'Gabriel P. Paternain',
+        'toc': None,
+        'toc_offset': None
+    },
+    {
+        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Riemann Surfaces\Reimann Surfaces - Henry Wilton.pdf",
+        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Riemann Surfaces - Wilton.pdf",
+        'title': 'Part II - Riemann Surfaces',
+        'author': 'Henry Wilton',
+        'toc': None,
+        'toc_offset': None
+    },
 ]

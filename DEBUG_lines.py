@@ -1,12 +1,16 @@
 from typing import List, Optional, Tuple, cast
+import math
 
 import fitz  # PyMuPDF
 from fitz import Page, Rect
 
 Line = Tuple[float, float]
 
+TARGET_ASPECT_RATIO: tuple[float, float] = (4, 3)   # Width x Height
+TARGET_ROTATION: int = 270      
 HORIZONTAL_PADDING: float = 6.0         # pts
 VERTICAL_PADDING: float = 6.0           # pts
+JOIN_PAD: float = 3.0                   # pts
 
 def get_content_rect(page: Page) -> Rect:
     """Find content bounds."""
@@ -122,14 +126,116 @@ def merge_y_overlaps(lines: List[Line], joins: List[Line] = [], tol: float = 0.4
 
     return merged_glyphs
 
-input_pdf = r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Cosmology\cosmo_tong_wtoc.pdf"
-output_pdf = "cosmo_debug_lines.pdf"
+# --------------------------
+# Optimal split position
+# --------------------------
+
+def find_y_splits(page: Page, content_rect: Rect) -> Tuple[list[Line], list[Line]]:
+    """Find a split location between lines within ±CENTER_WINDOW_RATIO."""
+    text = page.get_text("dict")
+    drawings = page.get_drawings()
+    
+    # y_top, y_bot
+    lines: List[Line]  = []
+    glyphs: List[Line] = []
+
+    for block in text["blocks"]: # pyright: ignore[reportArgumentType, reportCallIssue]
+        if block["type"] == 0: # pyright: ignore[reportArgumentType]
+            for line in block["lines"]: # pyright: ignore[reportArgumentType]
+                lines.append((line["bbox"][1], line["bbox"][3])) # pyright: ignore[reportArgumentType]
+        else:
+            lines.append((block["bbox"][1], block["bbox"][3])) # pyright: ignore[reportArgumentType]
+    
+    for drawing in drawings:
+        rect = cast(Rect, drawing['rect'])
+        glyphs.append((rect.y0 - JOIN_PAD, rect.y1 + JOIN_PAD))
+
+    # Fill entire width cut at specified height.
+    target_height = (content_rect.width) * TARGET_ASPECT_RATIO[1] / TARGET_ASPECT_RATIO[0]
+    merged_lines = merge_y_overlaps(lines, glyphs)
+
+    # CASE: One split
+    # In this case page only has zero / one line and is larger than the desired height,
+    # so return the entire content_rect, and let the scaler scale at the end.
+    if (content_rect.y0 +  target_height >= content_rect.y1) or len(merged_lines) <2 :
+        return (merged_lines, [(content_rect.y0, content_rect.y1)])
+    
+    # CASE: multiple splits
+    split_points: List[tuple[float, float]] = []
+
+    start_cursor = content_rect.y0
+    split_cursor = start_cursor + target_height
+    
+    for (curr_top, curr_bot), (next_top, next_bot) in zip(merged_lines, merged_lines[1:]):      
+        
+        found_split = False
+        # Split at the bottom of curr box if:
+        if (# 1) the best split cuts this box (and not the next box)
+            ((split_cursor >= curr_top) and (split_cursor <= curr_bot))
+
+            # 2) the best split cuts the next box
+            or ((split_cursor >= next_top) and (split_cursor <= next_bot))
+
+            # 3) the best split cuts the space between the end of this box and the start of the next
+            or ((split_cursor >= curr_bot) and (split_cursor <= next_top))
+
+            # 4) the best split cuts the space between the start of the next and the end of this box 
+            # i.e. only when next_top < curr_bot
+            or ((split_cursor >= next_top) and (split_cursor <= curr_bot))
+        ): 
+            found_split = True
+
+        # CASE: No split
+        if not found_split:
+            continue
+        
+        # CASE: Found split
+        # Always split at the end of the current box
+        split_points.append((start_cursor, curr_bot))
+
+        # update cursors
+        start_cursor = next_top
+        split_cursor = start_cursor + target_height
+        
+        # CASE: Last split early break
+        if split_cursor >= content_rect.y1:
+            break
+    
+    # Append the final section
+    split_points.append((start_cursor, content_rect.y1))
+    
+    # Fallback: 
+    # somehow completely failed, just naively split the pages 
+    if len(split_points) == 0:
+        num_splits = math.ceil(content_rect.height / target_height)
+
+        print("failed to find split")
+        print(page.number)
+
+        split_points = [
+            (
+                content_rect.y0 + i *target_height,
+                min(content_rect.y0 + (i+1) *target_height, content_rect.y1)
+            )
+            for i in range(num_splits)
+        ]
+
+    return (merged_lines, split_points)
+
+input_pdf = r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Differential Geometry\Differential Geoemetry - Patemain.pdf"
+output_pdf = "diff_geo_debug_lines.pdf"
 
 doc = fitz.open(input_pdf)
 
 for page in doc:
 
+    page_number: int = cast(int, page.number) +1 
+    if page_number != 2:
+        continue
+    
     content_rect = get_content_rect(page)
+    print(content_rect)
+    split_merges, split_points = find_y_splits(page, content_rect)
 
     # Extract Drawings
     drawings = page.get_drawings()
@@ -193,9 +299,11 @@ for page in doc:
             width=0.5
         )
 
-    merged_glyphs = merge_y_overlaps(lines, joins)
 
-    for idx, line in enumerate(merged_glyphs):
+    merged_glyphs = merge_y_overlaps(lines, joins)
+    print_lines = split_points 
+
+    for idx, line in enumerate(print_lines):
         y0, y1 = line
 
         rect = fitz.Rect()
