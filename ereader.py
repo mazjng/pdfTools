@@ -56,7 +56,7 @@ def get_content_rect(page: Page) -> Optional[Rect]:
     # text blocks
     for b in page.get_text("blocks"):
         rects.append(Rect(b[:4]))
-    
+
     # drawings (vector graphics, lines, borders, etc.)
     for d in page.get_drawings():
         r = d.get("rect")
@@ -81,14 +81,14 @@ def get_content_rect(page: Page) -> Optional[Rect]:
     content_rect = rects[0]
     for r in rects[1:]:
         content_rect |= r
-    
+
     # Create a new rect with the cropped distances
     return Rect(
-        max(rect.x0, content_rect.x0 - HORIZONTAL_PADDING),
-        max(rect.y0, content_rect.y0 - VERTICAL_PADDING),
-        min(rect.x1, content_rect.x1 + HORIZONTAL_PADDING),
-        min(rect.y1, content_rect.y1 + VERTICAL_PADDING)
-    )
+            max(rect.x0, content_rect.x0 - HORIZONTAL_PADDING),
+            max(rect.y0, content_rect.y0 - VERTICAL_PADDING),
+            min(rect.x1, content_rect.x1 + HORIZONTAL_PADDING),
+            min(rect.y1, content_rect.y1 + VERTICAL_PADDING)
+            )
 
 def add_page_number(page: Page, text: str) -> None:
     """Render page number in top-right corner of rotated landscape page."""
@@ -101,21 +101,21 @@ def add_page_number(page: Page, text: str) -> None:
     # height becomes width after rotation
     x1 = page.rect.width - PAGE_NUMBER_MARGIN
     x0 = x1 - text_height - PAGE_NUMBER_MARGIN 
-    
+
     y0 = PAGE_NUMBER_MARGIN
     y1 = y0 + text_width + PAGE_NUMBER_MARGIN
 
     rect = fitz.Rect(x0, y0, x1, y1)
-     
+
     page.insert_textbox(
-        rect,
-        text,
-        fontname=PAGE_NUMBER_FONT,
-        fontsize=PAGE_NUMBER_FONTSIZE,
-        color=PAGE_NUMBER_COLOR,
-        rotate=TARGET_ROTATION,
-        align=fitz.TEXT_ALIGN_LEFT
-    )
+            rect,
+            text,
+            fontname=PAGE_NUMBER_FONT,
+            fontsize=PAGE_NUMBER_FONTSIZE,
+            color=PAGE_NUMBER_COLOR,
+            rotate=TARGET_ROTATION,
+            align=fitz.TEXT_ALIGN_LEFT
+            )
 
 # -------------------------
 # Box merging algorithm
@@ -132,17 +132,17 @@ def merge_y_overlaps(lines: List[Line], joins: List[Line] = [], tol: float = 0.4
 
     merged_glyphs: List[Line] = []
     glyph_cursor: int = 0
-    
+
     while glyph_cursor < num_glyphs:
-        
+
         seed = glyphs[glyph_cursor]
         active_top = seed[1]
         active_bot = seed[2]
-        
+
         merge_cursor = glyph_cursor + 1
         look_ahead = 0
         look_ahead_bot = active_bot
-        
+
         join_regions = [[active_top, active_bot]] if seed[0] == "join" else []
 
         while merge_cursor + look_ahead < num_glyphs:
@@ -152,42 +152,42 @@ def merge_y_overlaps(lines: List[Line], joins: List[Line] = [], tol: float = 0.4
             # Keep checking until top of merge box is below active_bot
             if y0 > active_bot:
                 break
-            
+
             should_merge = False
 
             # Using join to merge should only occur if the test glyph overlaps any join region within the active zone.
             join_overlap = any([overlaps(join[0], join[1], y0, y1) > 0 for join in join_regions]) if box_type != "join" else True
-            
+
             # Check for overlap merge
             overlap = overlaps(active_top, active_bot, y0, y1)
             ratio = overlap / min(active_bot - active_top, y1 - y0) if overlap > 0 else 0
 
             # If the current box is a JOIN then just always join if overlap > 0 since that is its own overlap
             should_merge = ( 
-                join_overlap
-                or (overlap > 0 and (box_type == 'join'))
-                or (ratio >= tol)
-            )
+                            join_overlap
+                            or (overlap > 0 and (box_type == 'join'))
+                            or (ratio >= tol)
+                            )
 
             if not should_merge:
                 look_ahead_bot = max(look_ahead_bot, y1)
                 look_ahead += 1
                 continue
-            
+
             # Case: Do merge
             active_bot = max(active_bot, look_ahead_bot, y1)
             merge_cursor += look_ahead +1
 
             look_ahead = 0
             look_ahead_bot = active_bot
-            
+
             # Merge join box regions
             if box_type == 'join':
                 if not join_regions or join_regions[-1][1] < y0:
                     join_regions.append([y0, y1])
                 elif join_regions[-1][1] < y1:
                     join_regions[-1][1] = y1
-                    
+
         merged_glyphs.append((active_top, active_bot))
         glyph_cursor = merge_cursor
 
@@ -201,7 +201,7 @@ def find_y_splits(page: Page, content_rect: Rect) -> list[tuple[float, float]]:
     """Find a split location between lines within ±CENTER_WINDOW_RATIO."""
     text = page.get_text("dict")
     drawings = page.get_drawings()
-    
+
     # y_top, y_bot
     lines: List[Line]  = []
     glyphs: List[Line] = []
@@ -212,11 +212,11 @@ def find_y_splits(page: Page, content_rect: Rect) -> list[tuple[float, float]]:
                 lines.append((line["bbox"][1], line["bbox"][3])) # pyright: ignore[reportArgumentType]
         else:
             lines.append((block["bbox"][1], block["bbox"][3])) # pyright: ignore[reportArgumentType]
-    
+
     for drawing in drawings:
         rect = cast(Rect, drawing['rect'])
         glyphs.append((rect.y0 - JOIN_PAD, rect.y1 + JOIN_PAD))
-    
+
     # Fill entire width cut at specified height.
     target_height = (content_rect.width) * TARGET_ASPECT_RATIO[1] / TARGET_ASPECT_RATIO[0]
     merged_lines = merge_y_overlaps(lines, glyphs)
@@ -226,15 +226,15 @@ def find_y_splits(page: Page, content_rect: Rect) -> list[tuple[float, float]]:
     # so return the entire content_rect, and let the scaler scale at the end.
     if (content_rect.y0 +  target_height >= content_rect.y1) or len(merged_lines) <2 :
         return [(content_rect.y0, content_rect.y1)]
-    
+
     # CASE: multiple splits
     split_points: List[tuple[float, float]] = []
 
     start_cursor = content_rect.y0
     split_cursor = start_cursor + target_height
-    
+
     for (curr_top, curr_bot), (next_top, next_bot) in zip(merged_lines, merged_lines[1:]):      
-        
+
         found_split = False
         # Split at the bottom of curr box if:
         if (# 1) the best split cuts this box (and not the next box)
@@ -249,13 +249,13 @@ def find_y_splits(page: Page, content_rect: Rect) -> list[tuple[float, float]]:
             # 4) the best split cuts the space between the start of the next and the end of this box 
             # i.e. only when next_top < curr_bot
             or ((split_cursor >= next_top) and (split_cursor <= curr_bot))
-        ): 
+            ): 
             found_split = True
 
         # CASE: No split
         if not found_split:
             continue
-        
+
         # CASE: Found split
         # Always split at the end of the current box
         split_points.append((start_cursor, curr_bot))
@@ -263,14 +263,14 @@ def find_y_splits(page: Page, content_rect: Rect) -> list[tuple[float, float]]:
         # update cursors
         start_cursor = next_top
         split_cursor = start_cursor + target_height
-        
+
         # CASE: Last split early break
         if split_cursor >= content_rect.y1:
             break
-    
+
     # Append the final section
     split_points.append((start_cursor, content_rect.y1))
-    
+
     # Fallback: 
     # somehow completely failed, just naively split the pages 
     if len(split_points) == 0:
@@ -280,12 +280,12 @@ def find_y_splits(page: Page, content_rect: Rect) -> list[tuple[float, float]]:
         print(page.number)
 
         split_points = [
-            (
-                content_rect.y0 + i *target_height,
-                min(content_rect.y0 + (i+1) *target_height, content_rect.y1)
-            )
-            for i in range(num_splits)
-        ]
+                (
+                    content_rect.y0 + i *target_height,
+                    min(content_rect.y0 + (i+1) *target_height, content_rect.y1)
+                    )
+                for i in range(num_splits)
+                ]
 
     return split_points
 
@@ -294,12 +294,12 @@ def find_y_splits(page: Page, content_rect: Rect) -> list[tuple[float, float]]:
 # ---------------------------
 
 def find_sub_page(
-    text: str, 
+        text: str, 
 
-    dst: Document,
-    page_idx: int, 
-    page_map: PageMap
-) -> int:
+        dst: Document,
+        page_idx: int, 
+        page_map: PageMap
+        ) -> int:
     # Note index pages are one more than in page map
     start_page_no = page_map.get(page_idx)
     if start_page_no is None:
@@ -314,11 +314,11 @@ def find_sub_page(
     while subpage < end_page_no:
         page = dst[subpage -1]
         occurrences = page.search_for(text)
-        
+
         if occurrences:
             return subpage
         subpage += 1
-    
+
     return start_page_no
 
 # ----------------------------
@@ -326,18 +326,18 @@ def find_sub_page(
 # ----------------------------
 
 def process_pdf_landscape(
-    src_path: str, 
-    dst_path: str,
+        src_path: str, 
+        dst_path: str,
 
-    title: str,
-    author: Optional[str] = None,
-    manual_toc: Optional[List[TOCEntry]] = None,
-    toc_offset: Optional[int] = None
-) -> None:
-    
+        title: str,
+        author: Optional[str] = None,
+        manual_toc: Optional[List[TOCEntry]] = None,
+        toc_offset: Optional[int] = None
+        ) -> None:
+
     src: Document = fitz.open(src_path)
     dst: Document = fitz.open()
-    
+
     orig_toc = cast( List[TOCEntry], src.get_toc() if not manual_toc else manual_toc)
     meta = src.metadata
 
@@ -355,9 +355,9 @@ def process_pdf_landscape(
             split_points = find_y_splits(page, content_rect)
 
             clips = [
-                fitz.Rect(content_rect.x0, split_y[0], content_rect.x1, split_y[1])
-                for split_y in split_points
-            ]
+                    fitz.Rect(content_rect.x0, split_y[0], content_rect.x1, split_y[1])
+                    for split_y in split_points
+                    ]
         else:
             clips = [fitz.Rect(0, 0, FALLBACK_WIDTH, FALLBACK_WIDTH * TARGET_ASPECT_RATIO[1] / TARGET_ASPECT_RATIO[0])]
 
@@ -372,9 +372,9 @@ def process_pdf_landscape(
             target_height = target_width * TARGET_ASPECT_RATIO[1] / TARGET_ASPECT_RATIO[0]
 
             new_page = dst.new_page(
-                width=target_height,  # rotated page width
-                height=target_width   # rotated page height
-            )
+                    width=target_height,  # rotated page width
+                    height=target_width   # rotated page height
+                    )
 
             # Available area inside padding
             avail_width  = target_height - 2 * OUTPUT_VERTICAL_PADDING   # rotated width
@@ -382,9 +382,9 @@ def process_pdf_landscape(
 
             # Scale clip_rect to fit snugly
             scale = min(
-                avail_width  / clip_rect.height,  # note: height maps to rotated width
-                avail_height / clip_rect.width    # note: width maps to rotated height
-            )
+                    avail_width  / clip_rect.height,  # note: height maps to rotated width
+                    avail_height / clip_rect.width    # note: width maps to rotated height
+                    )
 
             # Compute target rectangle (top-left aligned in rotated coordinates)
             x1_target = target_height - OUTPUT_VERTICAL_PADDING
@@ -393,26 +393,26 @@ def process_pdf_landscape(
             y0_target = y1_target - scale * clip_rect.width
 
             target = Rect(
-                x0_target,
-                y0_target,
-                x1_target,
-                y1_target
-            )
+                    x0_target,
+                    y0_target,
+                    x1_target,
+                    y1_target
+                    )
 
             # Render the clipped page
             new_page.show_pdf_page(
-                target,
-                src,
-                page_number,
-                clip=clip_rect,
-                rotate=TARGET_ROTATION
-            )
-            
+                    target,
+                    src,
+                    page_number,
+                    clip=clip_rect,
+                    rotate=TARGET_ROTATION
+                    )
+
             num_to_char = lambda n : chr(ord('`')+n+1)
             dst_page_number = f"{orig_page_no}{num_to_char(clip_idx)}"
             add_page_number(new_page, dst_page_number)
 
-    
+
     # Remap TOC
     new_toc: List[TOCEntry] = []
     for toc_level, toc_title, toc_page_no in orig_toc:
@@ -421,13 +421,13 @@ def process_pdf_landscape(
 
         if toc_offset is not None:
             toc_page_no = toc_page_no + toc_offset
-        
+
         new_page_no = find_sub_page(
-            toc_title,
-            dst,
-            toc_page_no,
-            page_map
-        )
+                toc_title,
+                dst,
+                toc_page_no,
+                page_map
+                )
 
         if new_page_no is None:
             print(f"Missing Page No: {toc_page_no}")
@@ -445,202 +445,75 @@ def process_pdf_landscape(
 
     dst.save(dst_path)
 
-def main(argv: List[str]) -> None:
+def main(argv: list[str]) -> None:
     # if len(argv) != 3:
     #     print("Usage: script.py input.pdf output.pdf")
     #     sys.exit(1)
 
     # process_pdf_landscape(sys.argv[1], sys.argv[2], "test")
 
-    jobs = [
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Electromagnetism\notes combined_out.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Electromagnetism - Ogilvie.pdf ",
-    #     'title': 'Part IB - Electromagnetism',
-    #     'author': 'Gordon Ogilvie',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Methods\Lectures 1-24.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Methods - Ashton.pdf ",
-    #     'title': 'Part IB - Methods',
-    #     'author': 'Anthony Ashton',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Quantum Mechanics\QM notes Ubiali.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Quantum Mechanics - Ubiali.pdf ",
-    #     'title': 'Part IB - Quantum Mechanics',
-    #     'author': 'Maria Ubiali',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Statistics\Qingyuan Notes.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Statistics - Zhao.pdf ",
-    #     'title': 'Part IB - Statistics',
-    #     'author': 'Zhao Qing Yuan',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Complex Analysis\Complex Analysis thirdsgames.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Complex Analysis - Wilshaw.pdf ",
-    #     'title': 'Part IB - Complex Analysis',
-    #     'author': 'Sky Wilshaw',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Complex Methods\complexmethods notes.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Complex Methods - Sperhake.pdf ",
-    #     'title': 'Part IB - Complex Methods',
-    #     'author': 'Ulrich Sperhake',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Analysis & Topology\main.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Analysis & Topology - Wilshaw.pdf ",
-    #     'title': 'Part IB - Analysis & Topology',
-    #     'author': 'Sky Wilshaw',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Geometry\thirdsgames geometry.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Geometry - Wilshaw.pdf ",
-    #     'title': 'Part IB - Geometry',
-    #     'author': 'Sky Wilshaw',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Optimisation\optimisation_2024.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\IB\Kobo lecture notes\Part IB - Optimization - Jog.pdf ",
-    #     'title': 'Part IB - Optimisation',
-    #     'author': 'Varun Jog',
-    #     'toc_offset': None,
-    #     'toc': None,
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Cosmology\cosmo_tong_wtoc.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Cosmology - Tong.pdf",
-    #     'title': 'Part II - Cosmology',
-    #     'author': 'David Tong',
-    #     'toc_offset': None, 
-    #     'toc': None
-    # },
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Applications of Quantum Mechanics\Tong justaqm_wtoc.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Applications of Quantum Mechanics - Tong.pdf",
-    #     'title': 'Part II - Applications of Quantum Mechanics',
-    #     'author': 'David Tong',
-    #     'toc': None,
-    #     'toc_offset': None
-    # }, 
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Classical Dynamics\Classical Dynamics - Tong_wtoc.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Classical Dynamics - Tong.pdf",
-    #     'title': 'Part II - Classical Dynamics',
-    #     'author': 'David Tong',
-    #     'toc': None,
-    #     'toc_offset': None
-    # }, 
-    # {
-    #     'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Dynamical Systems\Peter Haynes Dyn Sys_wtoc.pdf",
-    #     'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Dynamical Systems - Haynes.pdf",
-    #     'title': 'Part II - Dynamical Systems',
-    #     'author': 'Peter Haynes',
-    #     'toc': None,
-    #     'toc_offset': None
-    # },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Electrodynamics\ed_wtoc.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Electrodynamics - Challinor.pdf",
-        'title': 'Part II - Electrodynamics',
-        'author': 'Anthony Challinor',
-        'toc': None,
-        'toc_offset': None
-    },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\General Relativity\General Relativity - Sperhake.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - General Relativity - Sperhake.pdf",
-        'title': 'Part II - General Relativity',
-        'author': 'Ulrich Sperhake',
-        'toc': None,
-        'toc_offset': None
-    },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Integrable Systems\Dunajski ISlecture_notes_2012_wtoc.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Integrable Systems - Dunajski.pdf",
-        'title': 'Part II - Integrable Systems',
-        'author': 'Maciej Dunajski',
-        'toc': None,
-        'toc_offset': None
-    },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Principles of Quantum Mechanics\Principles of Quantum Mechanics - Skinner_wtoc.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Principles of Quantum Mechanics - Skinner.pdf",
-        'title': 'Part II - Principles of Quantum Mechanics',
-        'author': 'David Skinner',
-        'toc': None,
-        'toc_offset': None
-    },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Quantum Information and Computation\Quantum Information and Computation - Josza_wtoc.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Quantum Information and Computation - Josza.pdf",
-        'title': 'Part II - Quantum Information and Computation',
-        'author': 'Richard Jozsa',
-        'toc': None,
-        'toc_offset': None
-    },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Statisical Modelling\Statistical Modelling - Zhao Qing Yuan.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Statistical Modelling - Zhao.pdf",
-        'title': 'Part II - Statistical Modelling',
-        'author': 'Zhao Qing Yuan',
-        'toc': None,
-        'toc_offset': None
-    },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Statistical Physics\Statistical Physics - Sperhake_wtoc.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Statistical Physics - Sperhake.pdf",
-        'title': 'Part II - Statistical Physics',
-        'author': 'Ulrich Sperhake',
-        'toc': None,
-        'toc_offset': None
-    },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Differential Geometry\Differential Geoemetry - Patemain.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Differential Geometry - Paternain.pdf",
-        'title': 'Part II - Differential Geometry',
-        'author': 'Gabriel P. Paternain',
-        'toc': None,
-        'toc_offset': None
-    },
-    {
-        'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Riemann Surfaces\Reimann Surfaces - Henry Wilton.pdf",
-        'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Kobo Lecture notes\Part II - Riemann Surfaces - Wilton.pdf",
-        'title': 'Part II - Riemann Surfaces',
-        'author': 'Henry Wilton',
-        'toc': None,
-        'toc_offset': None
-    },
-    ]
-    
-    for job in jobs:
+
+    part_iii_jobs = [
+        {
+            'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Symmetries Fields & Particles\dexter sfp wtoc.pdf",
+            'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Kobo lecture notes\Part III - Symmetries; Fields & Particles - Chua.pdf ",
+            'title': 'Part III - Symmetries; Fields & Particles',
+            'author': 'Dexter Chua',
+            'toc_offset': None,
+            'toc': None,
+            },
+        {
+            'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Quantum Field Theory\qft tong wtoc.pdf",
+            'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Kobo lecture notes\Part III - Quantum Field Theory - Tong.pdf ",
+            'title': 'Part III - Quantum Field Theory',
+            'author': 'David Tong',
+            'toc_offset': None,
+            'toc': None,
+            },
+        {
+            'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Statistical Field Theory\sft_tong wtoc.pdf",
+            'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Kobo lecture notes\Part III - Statistical Field Theory - Tong.pdf ",
+            'title': 'Part III - Satistical Field Theory',
+            'author': 'David Tong',
+            'toc_offset': None,
+            'toc': None,
+            },
+        {
+            'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Perturbation Methods\Lorna notes wtoc.pdf",
+            'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Kobo lecture notes\Part III - Perturbation Methods - Ayton.pdf ",
+            'title': 'Part III - Perturbation Methods',
+            'author': 'Lorna Ayton',
+            'toc_offset': None,
+            'toc': None,
+            },
+        {
+            'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\General Relativity\reall_lecturenotes_2012.pdf",
+            'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Kobo lecture notes\Part III - General Relativity - Reall.pdf ",
+            'title': 'Part III - General Relativity',
+            'author': 'Harvey Reall',
+            'toc_offset': None,
+            'toc': None,
+            },
+        {
+            'src': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Cosmology\enrico cosmo wtoc.pdf",
+            'dst': r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\III\Kobo lecture notes\Part III - Cosmology - Pajer.pdf ",
+            'title': 'Part III - Cosmology',
+            'author': 'Enrico Pajer',
+            'toc_offset': None,
+            'toc': None,
+            }
+        ]
+
+    for job in part_iii_jobs:
         print(f"Working on {job['title']}")
         process_pdf_landscape(
-            job['src'], 
-            job['dst'],
-            job['title'],
-            job['author'],
-            job['toc'],
-            job['toc_offset']
-        )
+                job['src'], 
+                job['dst'],
+                job['title'],
+                job['author'],
+                job['toc'],
+                job['toc_offset']
+                )
 
 if __name__ == "__main__":
     main(sys.argv)

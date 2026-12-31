@@ -61,9 +61,11 @@ def rotate(src_path, dst_path):
 
 def main():
 
-    src_path = r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Asymptotic Methods\Asymptotics book clive.pdf"
-    dst_path = r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Asymptotic Methods\Asymptotics book clive_rotated.pdf"
+    # src_path = r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Classical Dynamics\Clive CD Revision Notes.pdf"
+    # dst_path = r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Classical Dynamics\Clive CD Revision Notes Rotated.pdf"
 
+    src_path = r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Classical Dynamics\Clive Solutions.pdf"
+    dst_path = r"C:\Users\marcu\Dropbox\Marcus\study\Cambridge\II\Classical Dynamics\Clive Solutions Rotated.pdf"
     rotate(src_path, dst_path)
 
 if __name__ == "__main__":
